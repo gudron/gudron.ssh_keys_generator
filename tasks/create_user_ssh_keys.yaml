@@ -7,10 +7,20 @@
     recurse: yes
   become: false
 
-- name: Create ssh keys
+- name: Create ssh rsa keys
   shell: "ssh-keygen -t rsa -b {{ key.size | default(default_key_size) }} -C {{ key.comment | default('') }} -f {{ key.priv }} -q -N ''"
   args: 
     creates: "{{ key.priv }}"
+  when: key.type == "rsa"
+  delegate_to: localhost
+  run_once: yes
+  become: false
+
+- name: Create ssh ed25519 keys
+  shell: "ssh-keygen -t ed25519 -C {{ key.comment | default('') }} -f {{ key.priv }} -q -N ''"
+  args: 
+    creates: "{{ key.priv }}"
+  when: key.type == "ed25519"
   delegate_to: localhost
   run_once: yes
   become: false
