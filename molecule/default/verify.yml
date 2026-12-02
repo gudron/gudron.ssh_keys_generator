@@ -1,0 +1,98 @@
+---
+- name: Verify
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_key_dir: /tmp/ssh_keys_generator_molecule
+    test_keys:
+      - comment: molecule_test_rsa_key
+        priv: /tmp/ssh_keys_generator_molecule/rsa/id_rsa
+        pub: /tmp/ssh_keys_generator_molecule/rsa/id_rsa.pub
+      - comment: molecule_test_ed25519_key
+        priv: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519
+        pub: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519.pub
+  tasks:
+    - name: Check key directories
+      ansible.builtin.stat:
+        path: '{{ item.priv | dirname }}'
+      loop: '{{ test_keys }}'
+      register: key_dirs
+
+    - name: Assert key directories exist
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isdir
+        fail_msg: 'Key directory {{ item.item.priv | dirname }} does not exist'
+        success_msg: 'Key directory {{ item.item.priv | dirname }} exists'
+      loop: '{{ key_dirs.results }}'
+      loop_control:
+        label: '{{ item.item.priv | dirname }}'
+
+    - name: Check private key files
+      ansible.builtin.stat:
+        path: '{{ item.priv }}'
+      loop: '{{ test_keys }}'
+      register: private_keys
+
+    - name: Assert private key files exist with owner-only permissions
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == '0600'
+        fail_msg: 'Private key {{ item.item.priv }} is missing or has insecure permissions'
+        success_msg: 'Private key {{ item.item.priv }} exists with mode 0600'
+      loop: '{{ private_keys.results }}'
+      loop_control:
+        label: '{{ item.item.priv }}'
+
+    - name: Check public key files
+      ansible.builtin.stat:
+        path: '{{ item.pub }}'
+      loop: '{{ test_keys }}'
+      register: public_keys
+
+    - name: Assert public key files exist
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+        fail_msg: 'Public key {{ item.item.pub }} does not exist'
+        success_msg: 'Public key {{ item.item.pub }} exists'
+      loop: '{{ public_keys.results }}'
+      loop_control:
+        label: '{{ item.item.pub }}'
+
+    - name: Derive public keys from private key files
+      ansible.builtin.command:
+        cmd: 'ssh-keygen -y -f {{ item.priv }}'
+      loop: '{{ test_keys }}'
+      register: derived_public_keys
+      changed_when: false
+
+    - name: Read stored public key files
+      ansible.builtin.slurp:
+        src: '{{ item.pub }}'
+      loop: '{{ test_keys }}'
+      register: stored_public_keys
+
+    # Stored .pub files carry a key comment while the derived key does
+    # not, so only the key type and key blob fields are compared.
+    - name: Assert derived public keys match stored public key files
+      ansible.builtin.assert:
+        that:
+          - >-
+            derived_public_keys.results[item].stdout.split()[:2]
+            == (stored_public_keys.results[item].content | b64decode).split()[:2]
+        fail_msg: 'Public key {{ test_keys[item].pub }} does not match its private key'
+        success_msg: 'Public key {{ test_keys[item].pub }} matches its private key'
+      loop: '{{ range(test_keys | length) | list }}'
+      loop_control:
+        label: '{{ test_keys[item].pub }}'
+
+    - name: Remove temporary directory with generated keys
+      ansible.builtin.file:
+        path: '{{ test_key_dir }}'
+        state: absent

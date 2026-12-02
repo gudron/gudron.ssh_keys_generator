@@ -1,0 +1,21 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  vars:
+    # The role default new_keys example points to nonexistent files, so
+    # the scenario overrides it with test keys. Keys are generated on
+    # the control node, therefore the paths live in a fixed temporary
+    # directory on the controller (mirrored by the verify playbook).
+    new_keys:
+      - comment: molecule_test_rsa_key
+        key_type: rsa
+        priv: /tmp/ssh_keys_generator_molecule/rsa/id_rsa
+        pub: /tmp/ssh_keys_generator_molecule/rsa/id_rsa.pub
+        size: 2048
+      - comment: molecule_test_ed25519_key
+        key_type: ed25519
+        priv: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519
+        pub: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519.pub
+  roles:
+    - role: gudron.ssh_keys_generator
