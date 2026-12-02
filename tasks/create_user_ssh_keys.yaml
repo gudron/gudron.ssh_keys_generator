@@ -1,26 +1,26 @@
 ---
-- name:  Create ssh keys dir
-  local_action:
-    module: file
-    path: "{{ key.priv | dirname }}"
+- name: Create directory for the private key
+  ansible.builtin.file:
+    path: '{{ key.priv | dirname }}'
     state: directory
-    recurse: yes
+    recurse: true
+  delegate_to: localhost
   become: false
 
-- name: Create ssh rsa keys
-  shell: "ssh-keygen -t rsa -b {{ key.size | default(default_key_size) }} -C {{ key.comment | default('') }} -f {{ key.priv }} -q -N ''"
-  args: 
-    creates: "{{ key.priv }}"
-  when: key.key_type == "rsa"
+- name: Create RSA SSH key pair
+  ansible.builtin.command:
+    cmd: "ssh-keygen -t rsa -b {{ key.size | default(default_key_size) }} -C '{{ key.comment | default('') }}' -f {{ key.priv }} -q -N ''"
+    creates: '{{ key.priv }}'
+  when: key.key_type == 'rsa'
   delegate_to: localhost
-  run_once: yes
+  run_once: true
   become: false
 
-- name: Create ssh ed25519 keys
-  shell: "ssh-keygen -t ed25519 -C {{ key.comment | default('') }} -f {{ key.priv }} -q -N ''"
-  args: 
-    creates: "{{ key.priv }}"
-  when: key.key_type == "ed25519"
+- name: Create ed25519 SSH key pair
+  ansible.builtin.command:
+    cmd: "ssh-keygen -t ed25519 -C '{{ key.comment | default('') }}' -f {{ key.priv }} -q -N ''"
+    creates: '{{ key.priv }}'
+  when: key.key_type == 'ed25519'
   delegate_to: localhost
-  run_once: yes
+  run_once: true
   become: false

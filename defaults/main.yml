@@ -1,11 +1,11 @@
 ---
 new_keys:
-  - priv: "{{lookup('file', 'resources/users/example_user_ssh.pem')}}"
-    pub: "{{lookup('file', 'resources/users/example_user_ssh.pub')}}"
-    comment: example_user
-    size: 2049
+  - comment: example_user
     key_type: rsa
-  
-  - priv: "{{lookup('file', 'resources/users/just_priv_key.pub')}}"
-    comment: example_user with ed25519 priv key
+    priv: "{{ lookup('file', 'resources/users/example_user_ssh.pem') }}"
+    pub: "{{ lookup('file', 'resources/users/example_user_ssh.pub') }}"
+    size: 2048
+
+  - comment: example_user with ed25519 priv key
     key_type: ed25519
+    priv: "{{ lookup('file', 'resources/users/just_priv_key.pub') }}"
