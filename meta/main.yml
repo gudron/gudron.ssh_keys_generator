@@ -1,32 +1,31 @@
 ---
 galaxy_info:
+  namespace: gudron
+  role_name: ssh_keys_generator
   author: Alex V Kotelnikov
   description: Role for generate ssh keys
   license: license(Apache)
 
-  min_ansible_version: 2.4
+  min_ansible_version: '2.10'
 
+  # The meta schema accepts distribution release codenames only.
   platforms:
     - name: Ubuntu
       versions:
-        - 18.04
-        - 16.04
-        - '22.04'
-        - '24.04'
-        - '26.04'
+        - jammy
+        - noble
+        - resolute
     - name: Debian
       versions:
-        - 8.0
-        - 9.0
-        - '10'
-        - '11'
-        - '12'
-        - '13'
+        - buster
+        - bullseye
+        - bookworm
+        - trixie
 
   galaxy_tags:
-    - ssh keys
-    - openssh keys
-    - openssh keys generator
-    - ssh keys generator
+    - sshkeys
+    - opensshkeys
+    - sshkeysgenerator
+    - opensshkeysgenerator
 
 dependencies: []
