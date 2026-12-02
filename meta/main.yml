@@ -1,5 +1,6 @@
+---
 galaxy_info:
-  author: Alex V Kotelnikov 
+  author: Alex V Kotelnikov
   description: Role for generate ssh keys
   license: license(Apache)
 
@@ -10,15 +11,18 @@ galaxy_info:
       versions:
         - 18.04
         - 16.04
+        - '22.04'
+        - '24.04'
+        - '26.04'
     - name: Debian
       versions:
         - 8.0
-        - 9.0  
+        - 9.0
 
   galaxy_tags:
     - ssh keys
     - openssh keys
     - openssh keys generator
     - ssh keys generator
-    
+
 dependencies: []
