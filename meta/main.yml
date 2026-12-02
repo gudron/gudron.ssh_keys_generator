@@ -18,6 +18,10 @@ galaxy_info:
       versions:
         - 8.0
         - 9.0
+        - '10'
+        - '11'
+        - '12'
+        - '13'
 
   galaxy_tags:
     - ssh keys
