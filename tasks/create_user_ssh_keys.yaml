@@ -4,6 +4,7 @@
     path: '{{ key.priv | dirname }}'
     state: directory
     recurse: true
+  when: key.priv is defined
   delegate_to: localhost
   become: false
 
@@ -11,7 +12,9 @@
   ansible.builtin.command:
     cmd: "ssh-keygen -t rsa -b {{ key.size | default(default_key_size) }} -C '{{ key.comment | default('') }}' -f {{ key.priv }} -q -N ''"
     creates: '{{ key.priv }}'
-  when: key.key_type == 'rsa'
+  when:
+    - key.priv is defined
+    - key.key_type == 'rsa'
   delegate_to: localhost
   run_once: true
   become: false
@@ -20,7 +23,52 @@
   ansible.builtin.command:
     cmd: "ssh-keygen -t ed25519 -C '{{ key.comment | default('') }}' -f {{ key.priv }} -q -N ''"
     creates: '{{ key.priv }}'
-  when: key.key_type == 'ed25519'
+  when:
+    - key.priv is defined
+    - key.key_type == 'ed25519'
   delegate_to: localhost
   run_once: true
   become: false
+
+# Items without a private key only reference an existing public key:
+# no key pair is generated, the public key file is checked instead.
+- name: Check public key file for an item without a private key
+  ansible.builtin.stat:
+    path: '{{ key.pub }}'
+  when:
+    - key.priv is not defined
+    - key.pub is defined
+  become: false
+  delegate_to: localhost
+  register: pub_key_file
+
+- name: Read public key file for an item without a private key
+  ansible.builtin.slurp:
+    src: '{{ key.pub }}'
+  when:
+    - key.priv is not defined
+    - key.pub is defined
+    - pub_key_file.stat.exists
+  become: false
+  delegate_to: localhost
+  register: pub_key_content
+
+- name: Assert public key file exists and looks like a public key
+  ansible.builtin.assert:
+    fail_msg: >-
+      Key item "{{ key.comment | default('unnamed') }}": public key
+      file "{{ key.pub }}" is missing, empty or does not start with a
+      supported public key type (ssh-rsa, ssh-ed25519,
+      ecdsa-sha2-nistp*).
+    quiet: true
+    that:
+      - pub_key_file.stat.exists
+      - pub_key_file.stat.isreg
+      - pub_key_content.content is defined
+      - >-
+        (pub_key_content.content | default('') | b64decode).split()
+        | first | default('')
+        is match('^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp\d+)$')
+  when:
+    - key.priv is not defined
+    - key.pub is defined

@@ -1,0 +1,60 @@
+---
+- name: Check key items are dictionaries
+  ansible.builtin.assert:
+    fail_msg: >-
+      Key item #{{ key_index }} must be a dictionary with "priv"
+      and/or "pub" path fields.
+    quiet: true
+    that:
+      - key is mapping
+  loop: '{{ new_keys }}'
+  loop_control:
+    index_var: key_index
+    loop_var: key
+
+- name: Check key items define at least one key path
+  ansible.builtin.assert:
+    fail_msg: >-
+      Key item "{{ key['comment'] | default('item #' ~ key_index) }}":
+      at least one of "priv" or "pub" (paths to key files on the
+      control node) must be defined.
+    quiet: true
+    that:
+      - key['priv'] is defined or key['pub'] is defined
+  loop: '{{ new_keys }}'
+  loop_control:
+    index_var: key_index
+    loop_var: key
+
+- name: Check key paths are strings
+  ansible.builtin.assert:
+    fail_msg: >-
+      Key item "{{ key['comment'] | default('item #' ~ key_index) }}":
+      "priv" and "pub" must be strings (paths to key files on the
+      control node), not file contents.
+    quiet: true
+    that:
+      - key['priv'] is not defined or key['priv'] is string
+      - key['pub'] is not defined or key['pub'] is string
+      - key['priv'] is not defined or '\n' not in key['priv']
+      - key['pub'] is not defined or '\n' not in key['pub']
+  loop: '{{ new_keys }}'
+  loop_control:
+    index_var: key_index
+    loop_var: key
+
+- name: Check key types are supported for items with a private key
+  ansible.builtin.assert:
+    fail_msg: >-
+      Key item "{{ key['comment'] | default('item #' ~ key_index) }}":
+      "key_type" must be defined and be "rsa" or "ed25519" when "priv"
+      is set.
+    quiet: true
+    that:
+      - key['key_type'] is defined
+      - key['key_type'] in ['rsa', 'ed25519']
+  loop: '{{ new_keys }}'
+  loop_control:
+    index_var: key_index
+    loop_var: key
+  when: key['priv'] is defined

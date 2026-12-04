@@ -1,14 +1,20 @@
 # gudron.ssh_keys_generator
 
 Ansible role for generating users' SSH key pairs. For each entry of
-the `new_keys` list the role creates the directory of the private key
-and generates an RSA or ed25519 key pair via `ssh-keygen`.
+the `new_keys` list that defines a private key path, the role creates
+the directory of the private key and generates an RSA or ed25519 key
+pair via `ssh-keygen`. Entries that define only a public key path
+(pub-only items) do not trigger key generation: the role verifies
+that the referenced public key file exists on the control node and
+looks like a valid public key.
 
 All keys are generated **on the control node** (`delegate_to:
 localhost`), not on the target hosts. Existing key pairs are never
 overwritten: `ssh-keygen` is invoked with a `creates:` guard on the
 private key file, so the role is idempotent and skips entries whose
-private key already exists.
+private key already exists. Input items are validated before any key
+operation; items missing both `priv` and `pub` fail with a clear
+message.
 
 ## Requirements
 
@@ -41,18 +47,25 @@ Variables from `defaults/main.yml`:
 
 Each entry of `new_keys` is a dict with the following fields:
 
-| Field      | Required | Description                                          |
-|------------|----------|------------------------------------------------------|
-| `priv`     | yes      | Path of the private key file on the control node     |
-| `pub`      | yes      | Path of the public key file on the control node      |
-| `key_type` | yes      | Key type: `rsa` or `ed25519`                         |
-| `comment`  | no       | Key comment (passed to `ssh-keygen -C`)              |
-| `size`     | no       | RSA key size in bits; defaults to `default_key_size` (ignored for `ed25519`) |
+`priv` and `pub` are always **paths to files on the control node**
+(never file contents). At least one of them must be set:
+
+- `priv` set — the role generates the key pair; `ssh-keygen` writes
+  the public key to `<priv>.pub` alongside the private key;
+- only `pub` set (pub-only item) — no key pair is generated; the role
+  checks that the public key file exists and starts with a supported
+  key type (`ssh-rsa`, `ssh-ed25519`, `ecdsa-sha2-nistp*`).
+
+| Field      | Required            | Description                                          |
+|------------|---------------------|------------------------------------------------------|
+| `priv`     | at least one of `priv`/`pub` | Path of the private key file on the control node |
+| `pub`      | at least one of `priv`/`pub` | Path of the public key file on the control node |
+| `key_type` | when `priv` is set  | Key type: `rsa` or `ed25519`                         |
+| `comment`  | no                  | Key comment (passed to `ssh-keygen -C`)              |
+| `size`     | no                  | RSA key size in bits; defaults to `default_key_size` (ignored for `ed25519`) |
 
 **Important:** `new_keys` MUST be overridden. The shipped defaults are
-non-functional examples — their `priv`/`pub` values use
-`lookup('file', ...)`, which reads existing files instead of defining
-paths where new keys should be written.
+non-functional path examples only.
 
 ## Dependencies
 
@@ -75,6 +88,10 @@ None.
             key_type: ed25519
             priv: "~/.ssh/app_service_ed25519"
             pub: "~/.ssh/app_service_ed25519.pub"
+          # Pub-only item: the key pair is not generated, the role
+          # only verifies the existing public key file.
+          - comment: external_deploy_key
+            pub: "~/.ssh/external_deploy_key.pub"
 ```
 
 ## Testing
@@ -85,7 +102,11 @@ all seven supported platforms (Ubuntu 22.04/24.04/26.04 and Debian
 10/11/12/13); since key generation is delegated to the control node,
 the generated key pairs are verified locally by the verify play
 (existence, permissions and correspondence between private and public
-keys) and cleaned up afterwards.
+keys). The scenario also covers a pub-only key item (no pair
+generated, the existing public key file is validated) and a negative
+case where an invalid item without `priv` and `pub` must be rejected
+by the input validation. All generated files are cleaned up
+afterwards.
 
 Requirements: docker daemon, `molecule` and
 `molecule-plugins[docker]`:

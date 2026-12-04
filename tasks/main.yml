@@ -1,4 +1,7 @@
 ---
+- name: Include input validation tasks
+  ansible.builtin.include_tasks: validate.yml
+
 - name: Include tasks that create user SSH keys
   ansible.builtin.include_tasks: create_user_ssh_keys.yaml
   vars:

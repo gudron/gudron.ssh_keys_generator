@@ -1,11 +1,19 @@
 ---
+# Non-functional example: "priv" and "pub" are paths to key files on
+# the control node; at least one of them is required per item.
 new_keys:
-  - comment: example_user
+  - comment: example_user_rsa
     key_type: rsa
-    priv: "{{ lookup('file', 'resources/users/example_user_ssh.pem') }}"
-    pub: "{{ lookup('file', 'resources/users/example_user_ssh.pub') }}"
+    priv: /home/example_user/.ssh/id_rsa
+    pub: /home/example_user/.ssh/id_rsa.pub
     size: 2048
 
-  - comment: example_user with ed25519 priv key
+  - comment: example_user_ed25519
     key_type: ed25519
-    priv: "{{ lookup('file', 'resources/users/just_priv_key.pub') }}"
+    priv: /home/example_user/.ssh/id_ed25519
+    pub: /home/example_user/.ssh/id_ed25519.pub
+
+  # Pub-only item: no key pair is generated, the role only verifies
+  # that the referenced public key file exists and looks valid.
+  - comment: example_user_existing_key
+    pub: /home/example_user/.ssh/id_rsa.pub
