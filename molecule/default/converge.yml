@@ -17,5 +17,9 @@
         key_type: ed25519
         priv: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519
         pub: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519.pub
+      # Pub-only item: the public key fixture is created by the
+      # prepare playbook, no key pair must be generated for it.
+      - comment: molecule_test_pub_only_key
+        pub: /tmp/ssh_keys_generator_molecule/pubonly/id_ed25519.pub
   roles:
     - role: gudron.ssh_keys_generator

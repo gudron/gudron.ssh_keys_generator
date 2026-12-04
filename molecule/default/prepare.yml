@@ -1,0 +1,22 @@
+---
+# The pub-only converge item references an already existing public key
+# file, so a fixture key pair is generated on the control node before
+# the role runs. The private half of the fixture is never passed to
+# the role.
+- name: Prepare
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    fixture_dir: /tmp/ssh_keys_generator_molecule/pubonly
+  tasks:
+    - name: Create directory for the public key fixture
+      ansible.builtin.file:
+        path: '{{ fixture_dir }}'
+        state: directory
+        recurse: true
+
+    - name: Generate fixture key pair for the pub-only item
+      ansible.builtin.command:
+        cmd: 'ssh-keygen -t ed25519 -C molecule_pub_only_fixture -f {{ fixture_dir }}/id_ed25519 -q -N ""'
+        creates: '{{ fixture_dir }}/id_ed25519'

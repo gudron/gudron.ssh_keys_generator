@@ -12,6 +12,10 @@
       - comment: molecule_test_ed25519_key
         priv: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519
         pub: /tmp/ssh_keys_generator_molecule/ed25519/id_ed25519.pub
+    pub_only_key:
+      comment: molecule_test_pub_only_key
+      pub: /tmp/ssh_keys_generator_molecule/pubonly/id_ed25519.pub
+    pub_only_fixture_priv: /tmp/ssh_keys_generator_molecule/pubonly/id_ed25519
   tasks:
     - name: Check key directories
       ansible.builtin.stat:
@@ -91,6 +95,84 @@
       loop: '{{ range(test_keys | length) | list }}'
       loop_control:
         label: '{{ test_keys[item].pub }}'
+
+    - name: Check the pub-only public key file
+      ansible.builtin.stat:
+        path: '{{ pub_only_key.pub }}'
+      register: pub_only_public_key
+
+    - name: Assert the pub-only public key file exists
+      ansible.builtin.assert:
+        fail_msg: 'Public key {{ pub_only_key.pub }} does not exist'
+        success_msg: 'Public key {{ pub_only_key.pub }} exists'
+        that:
+          - pub_only_public_key.stat.exists
+          - pub_only_public_key.stat.isreg
+
+    - name: Read the pub-only public key file
+      ansible.builtin.slurp:
+        src: '{{ pub_only_key.pub }}'
+      register: pub_only_public_key_content
+
+    - name: Assert the pub-only public key looks like a public key
+      ansible.builtin.assert:
+        fail_msg: >-
+          Public key {{ pub_only_key.pub }} does not start with a
+          supported public key type (ssh-rsa, ssh-ed25519,
+          ecdsa-sha2-nistp*)
+        that:
+          - >-
+            (pub_only_public_key_content.content | b64decode).split()
+            | first
+            is match('^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp\d+)$')
+
+    - name: List files next to the pub-only public key
+      ansible.builtin.find:
+        paths: '{{ pub_only_key.pub | dirname }}'
+      register: pub_only_dir_files
+
+    # Only the prepare fixture files may exist next to the pub-only
+    # public key: the role must not generate a key pair for an item
+    # without a private key path.
+    - name: Assert no private key was created for the pub-only item
+      ansible.builtin.assert:
+        fail_msg: 'Unexpected files were created for the pub-only key item'
+        success_msg: 'No private key was created for the pub-only key item'
+        that:
+          - >-
+            pub_only_dir_files.files | map(attribute='path') | sort
+            == [pub_only_fixture_priv, pub_only_key.pub] | sort
+
+    - name: Include the role with an invalid key item
+      block:
+        - name: Include the role with a key item lacking priv and pub
+          ansible.builtin.include_role:
+            name: gudron.ssh_keys_generator
+          vars:
+            new_keys:  # noqa var-naming[no-role-prefix]
+              - comment: molecule_test_invalid_key
+                key_type: ed25519
+
+        - name: Fail when the role accepts the invalid key item
+          ansible.builtin.fail:
+            msg: 'The role accepted a key item without priv and pub paths'
+      rescue:
+        - name: Build the validation failure output
+          ansible.builtin.set_fact:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+        - name: Assert the role failed with the expected validation message
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role failed, but not with the expected validation
+              message: {{ validation_failure_output }}
+            that:
+              - '"at least one of" in validation_failure_output'
+              - '"priv" in validation_failure_output'
+              - '"pub" in validation_failure_output'
 
     - name: Remove temporary directory with generated keys
       ansible.builtin.file:
